@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Virtual Try-On</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <header class="header">
+    <h1>AI Virtual Try-On</h1>
+    <p class="subtitle">Upload a person photo and a garment image to see the virtual try-on result</p>
+  </header>
+
+  <!-- API Key -->
+  <div class="api-key-bar">
+    <label for="apiKey">DashScope API Key</label>
+    <div class="api-key-input-wrap">
+      <input type="password" id="apiKey" placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxx" />
+      <button class="btn-icon" id="toggleKey" title="Show / Hide">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
+    <a href="https://help.aliyun.com/zh/model-studio/get-api-key" target="_blank" class="help-link">How to get an API Key?</a>
+  </div>
+
+  <!-- Upload Area -->
+  <div class="upload-grid">
+    <!-- Person image -->
+    <div class="upload-card" id="personCard">
+      <div class="card-label">Person Photo</div>
+      <div class="preview-area" id="personPreview">
+        <div class="placeholder">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          <span>Full-body front-facing photo</span>
+        </div>
+        <img class="preview-img" id="personImg" alt="person" />
+      </div>
+      <input type="text" class="url-input" id="personUrl" placeholder="Paste image URL here..." />
+      <div class="upload-hint">Requires a publicly accessible URL (150-4096px, &lt;5MB)</div>
+    </div>
+
+    <!-- Top garment -->
+    <div class="upload-card" id="topCard">
+      <div class="card-label">
+        Top / Dress
+        <span class="optional">optional</span>
+      </div>
+      <div class="preview-area" id="topPreview">
+        <div class="placeholder">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M12 2L8 6H4v4l-2 2 2 2v4h4l4 4 4-4h4v-4l2-2-2-2V6h-4z"/>
+          </svg>
+          <span>Flat-lay garment photo</span>
+        </div>
+        <img class="preview-img" id="topImg" alt="top garment" />
+      </div>
+      <input type="text" class="url-input" id="topUrl" placeholder="Paste image URL here..." />
+    </div>
+
+    <!-- Bottom garment -->
+    <div class="upload-card" id="bottomCard">
+      <div class="card-label">
+        Bottom
+        <span class="optional">optional</span>
+      </div>
+      <div class="preview-area" id="bottomPreview">
+        <div class="placeholder">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M6 2l-1 10h4l-1 10 8-14h-4l2-6z"/>
+          </svg>
+          <span>Flat-lay garment photo</span>
+        </div>
+        <img class="preview-img" id="bottomImg" alt="bottom garment" />
+      </div>
+      <input type="text" class="url-input" id="bottomUrl" placeholder="Paste image URL here..." />
+    </div>
+  </div>
+
+  <!-- Generate button -->
+  <button class="btn-generate" id="generateBtn">
+    <span class="btn-text">Generate Try-On</span>
+    <span class="btn-loading" style="display:none">
+      <span class="spinner"></span>
+      Generating...
+    </span>
+  </button>
+
+  <!-- Result -->
+  <div class="result-section" id="resultSection" style="display:none">
+    <h2>Result</h2>
+    <div class="status-bar" id="statusBar"></div>
+    <div class="result-display">
+      <img id="resultImg" alt="try-on result" />
+    </div>
+    <a class="btn-download" id="downloadBtn" style="display:none" download="tryon-result.jpg">Download Image</a>
+  </div>
+</div>
+
+<script>
+  // ── Elements ──
+  const apiKeyInput   = document.getElementById('apiKey');
+  const toggleKeyBtn  = document.getElementById('toggleKey');
+  const personUrl     = document.getElementById('personUrl');
+  const topUrl        = document.getElementById('topUrl');
+  const bottomUrl     = document.getElementById('bottomUrl');
+  const personImg     = document.getElementById('personImg');
+  const topImg        = document.getElementById('topImg');
+  const bottomImg     = document.getElementById('bottomImg');
+  const generateBtn   = document.getElementById('generateBtn');
+  const resultSection = document.getElementById('resultSection');
+  const statusBar     = document.getElementById('statusBar');
+  const resultImg     = document.getElementById('resultImg');
+  const downloadBtn   = document.getElementById('downloadBtn');
+
+  // ── Toggle API key visibility ──
+  toggleKeyBtn.addEventListener('click', () => {
+    apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
+  });
+
+  // ── URL preview ──
+  function setupPreview(input, img) {
+    let debounce;
+    input.addEventListener('input', () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(() => {
+        const url = input.value.trim();
+        if (url) {
+          img.src = url;
+          img.style.display = 'block';
+          img.previousElementSibling.style.display = 'none';
+        } else {
+          img.style.display = 'none';
+          img.previousElementSibling.style.display = '';
+        }
+      }, 400);
+    });
+    img.addEventListener('error', () => {
+      img.style.display = 'none';
+      img.previousElementSibling.style.display = '';
+    });
+  }
+  setupPreview(personUrl, personImg);
+  setupPreview(topUrl, topImg);
+  setupPreview(bottomUrl, bottomImg);
+
+  // ── Generate ──
+  generateBtn.addEventListener('click', async () => {
+    const apiKey = apiKeyInput.value.trim();
+    if (!apiKey) return alert('Please enter your DashScope API Key');
+
+    const person = personUrl.value.trim();
+    if (!person) return alert('Please enter the person image URL');
+
+    const top = topUrl.value.trim();
+    const bottom = bottomUrl.value.trim();
+    if (!top && !bottom) return alert('Please enter at least one garment image URL');
+
+    // UI: loading state
+    setLoading(true);
+    resultSection.style.display = 'block';
+    resultImg.src = '';
+    resultImg.style.display = 'none';
+    downloadBtn.style.display = 'none';
+    setStatus('pending', 'Submitting task...');
+    resultSection.scrollIntoView({ behavior: 'smooth' });
+
+    try {
+      // 1. Submit task
+      const submitResp = await fetch('/api/tryon', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Api-Key': apiKey,
+        },
+        body: JSON.stringify({
+          person_image_url: person,
+          top_garment_url: top || undefined,
+          bottom_garment_url: bottom || undefined,
+        }),
+      });
+      const submitData = await submitResp.json();
+
+      if (!submitResp.ok || !submitData.task_id) {
+        throw new Error(submitData.error || 'Failed to submit task');
+      }
+
+      setStatus('running', `Task submitted (${submitData.task_id.slice(0, 8)}...). Processing...`);
+
+      // 2. Poll for result
+      const imageUrl = await pollTask(apiKey, submitData.task_id);
+
+      // 3. Show result
+      resultImg.src = imageUrl;
+      resultImg.style.display = 'block';
+      downloadBtn.href = imageUrl;
+      downloadBtn.style.display = 'inline-flex';
+      setStatus('succeeded', 'Done!');
+    } catch (err) {
+      setStatus('failed', err.message);
+    } finally {
+      setLoading(false);
+    }
+  });
+
+  async function pollTask(apiKey, taskId) {
+    const MAX_ATTEMPTS = 60;  // 5 min max
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+      await sleep(3000);
+      const resp = await fetch(`/api/task/${taskId}`, {
+        headers: { 'X-Api-Key': apiKey },
+      });
+      const data = await resp.json();
+
+      if (data.status === 'SUCCEEDED' && data.image_url) {
+        return data.image_url;
+      }
+      if (data.status === 'FAILED') {
+        throw new Error(data.message || 'Task failed');
+      }
+
+      setStatus('running', `Status: ${data.status}... (${i + 1})`);
+    }
+    throw new Error('Timeout: task did not complete in time');
+  }
+
+  // ── Helpers ──
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  function setLoading(on) {
+    generateBtn.disabled = on;
+    generateBtn.querySelector('.btn-text').style.display = on ? 'none' : '';
+    generateBtn.querySelector('.btn-loading').style.display = on ? 'inline-flex' : 'none';
+  }
+
+  function setStatus(type, text) {
+    statusBar.className = 'status-bar status-' + type;
+    statusBar.textContent = text;
+  }
+</script>
+
+</body>
+</html>

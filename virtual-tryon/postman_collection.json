@@ -1,0 +1,178 @@
+{
+  "info": {
+    "name": "AI Virtual Try-On (DashScope)",
+    "description": "Alibaba Cloud DashScope AI Try-On API (OutfitAnyone)\n\nUsage:\n1. Set the `api_key` variable in the collection variables\n2. Run \"Submit Try-On Task\" to get a task_id\n3. Run \"Query Task Result\" with that task_id to get the result image",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "api_key",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "base_url",
+      "value": "https://dashscope.aliyuncs.com/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "task_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{api_key}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "1. Submit Try-On Task",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    var jsonData = pm.response.json();",
+              "    if (jsonData.output && jsonData.output.task_id) {",
+              "        pm.collectionVariables.set('task_id', jsonData.output.task_id);",
+              "        console.log('task_id saved: ' + jsonData.output.task_id);",
+              "    }",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-DashScope-Async",
+            "value": "enable"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"aitryon\",\n  \"input\": {\n    \"person_image_url\": \"https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250626/ubznva/model_person.png\",\n    \"top_garment_url\": \"https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250626/epousa/short_sleeve.jpeg\"\n  },\n  \"parameters\": {\n    \"resolution\": -1,\n    \"restore_face\": true\n  }\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/services/aigc/image2image/image-synthesis/",
+          "host": ["{{base_url}}"],
+          "path": ["services", "aigc", "image2image", "image-synthesis", ""]
+        },
+        "description": "Submit an async try-on task.\n\nRequired:\n- person_image_url: Full-body front-facing photo URL\n- top_garment_url and/or bottom_garment_url: Garment flat-lay photo URL\n\nParameters:\n- resolution: -1 (keep original), 1024, or 1280\n- restore_face: true to preserve the original face\n\nThe task_id from the response is automatically saved to collection variables for use in the query request."
+      }
+    },
+    {
+      "name": "2. Query Task Result",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/tasks/{{task_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["tasks", "{{task_id}}"]
+        },
+        "description": "Poll task status until SUCCEEDED.\n\nStatuses: PENDING → RUNNING → SUCCEEDED / FAILED\n\nWhen SUCCEEDED, the response contains image_url (valid for 24 hours).\n\nRecommended: poll every 3-5 seconds, typically takes 15-30 seconds."
+      }
+    },
+    {
+      "name": "3. Submit Try-On (Top + Bottom)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    var jsonData = pm.response.json();",
+              "    if (jsonData.output && jsonData.output.task_id) {",
+              "        pm.collectionVariables.set('task_id', jsonData.output.task_id);",
+              "        console.log('task_id saved: ' + jsonData.output.task_id);",
+              "    }",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-DashScope-Async",
+            "value": "enable"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"aitryon\",\n  \"input\": {\n    \"person_image_url\": \"https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250626/ubznva/model_person.png\",\n    \"top_garment_url\": \"https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250626/epousa/short_sleeve.jpeg\",\n    \"bottom_garment_url\": \"https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250626/rchumi/pants.jpeg\"\n  },\n  \"parameters\": {\n    \"resolution\": -1,\n    \"restore_face\": true\n  }\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/services/aigc/image2image/image-synthesis/",
+          "host": ["{{base_url}}"],
+          "path": ["services", "aigc", "image2image", "image-synthesis", ""]
+        },
+        "description": "Submit a try-on task with both top and bottom garments.\n\nReplace the image URLs with your own."
+      }
+    },
+    {
+      "name": "4. Submit Try-On (Dress)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    var jsonData = pm.response.json();",
+              "    if (jsonData.output && jsonData.output.task_id) {",
+              "        pm.collectionVariables.set('task_id', jsonData.output.task_id);",
+              "        console.log('task_id saved: ' + jsonData.output.task_id);",
+              "    }",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-DashScope-Async",
+            "value": "enable"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"aitryon\",\n  \"input\": {\n    \"person_image_url\": \"https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250626/ubznva/model_person.png\",\n    \"top_garment_url\": \"https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250626/odngby/dress.jpg\"\n  },\n  \"parameters\": {\n    \"resolution\": -1,\n    \"restore_face\": true\n  }\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/services/aigc/image2image/image-synthesis/",
+          "host": ["{{base_url}}"],
+          "path": ["services", "aigc", "image2image", "image-synthesis", ""]
+        },
+        "description": "Submit a try-on task with a dress (passed as top_garment_url)."
+      }
+    }
+  ]
+}
